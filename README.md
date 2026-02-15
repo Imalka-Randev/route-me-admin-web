@@ -2,6 +2,12 @@
 
 RouteAdmin is the web-based command center for the **RouteMe** ecosystem. It allows authorities (Road Development Authority, Police, etc.) to manage road incidents, monitor traffic conditions, and update safety data in real-time.
 
+## 🔄 The RouteMe Ecosystem
+
+RouteAdmin serves as the central control unit for the RouteMe platform.
+*   **Web Dashboard (This Repo):** Used by authorities to monitor and update road conditions.
+*   **Mobile App (`routeMe`):** The end-user application for drivers and pedestrians. Modifications made here (e.g., closing a road) are immediately pushed to all mobile app users to update their routes and alerts.
+
 ## 🖥️ Key Features
 
 ### 🚦 Incident Management
@@ -27,4 +33,10 @@ RouteAdmin is the web-based command center for the **RouteMe** ecosystem. It all
 *   **UI Library:** Ant Design (AntD)
 *   **Maps:** Leaflet / React-Leaflet
 *   **Backend:** Firebase Realtime Database
+
+## 🔄 The RouteMe Ecosystem
+
+RouteAdmin serves as the central control unit for the RouteMe platform.
+*   **Web Dashboard (This Repo):** Used by authorities to monitor and update road conditions.
+*   **Mobile App (`routeMe`):** The end-user application for drivers and pedestrians. Modifications made here (e.g., closing a road) are immediately pushed to all mobile app users to update their routes and alerts.
 
