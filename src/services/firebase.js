@@ -3,7 +3,7 @@
  */
 
 import { initializeApp } from "firebase/app";
-import { getDatabase, ref, set, push, onValue, remove, update } from "firebase/database";
+import { getDatabase, ref, set, push, onValue, remove, update, get } from "firebase/database";
 
 // TODO: Replace with your specific Firebase configuration
 const firebaseConfig = {
@@ -98,5 +98,53 @@ export const subscribeToBusStops = (callback) => {
         }
         callback(loadedBusStops);
     });
+};
+
+// Admin Settings Functions
+export const saveAdminLayout = (layoutData) => {
+    const layoutRef = ref(db, 'adminSettings/layout');
+    return set(layoutRef, layoutData);
+};
+
+export const getAdminLayout = async () => {
+    const layoutRef = ref(db, 'adminSettings/layout');
+    const snapshot = await get(layoutRef);
+    return snapshot.exists() ? snapshot.val() : null;
+};
+
+export const saveAdminMapState = (mapState) => {
+    const mapRef = ref(db, 'adminSettings/map');
+    return set(mapRef, mapState);
+};
+
+export const getAdminMapState = async () => {
+    const mapRef = ref(db, 'adminSettings/map');
+    const snapshot = await get(mapRef);
+    return snapshot.exists() ? snapshot.val() : null;
+};
+
+// Help Requests Functions
+export const subscribeToHelpRequests = (callback) => {
+    const helpRequestsRef = ref(db, 'helpRequests');
+    return onValue(helpRequestsRef, (snapshot) => {
+        const data = snapshot.val();
+        const loadedRequests = [];
+        if (data) {
+            for (const key in data) {
+                if (data[key].active) {
+                    loadedRequests.push({
+                        id: key,
+                        ...data[key]
+                    });
+                }
+            }
+        }
+        callback(loadedRequests);
+    });
+};
+
+export const cancelHelpRequest = (requestId) => {
+    const helpRequestRef = ref(db, `helpRequests/${requestId}`);
+    return update(helpRequestRef, { active: false });
 };
 

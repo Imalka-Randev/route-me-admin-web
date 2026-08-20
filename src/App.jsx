@@ -2,18 +2,50 @@ import React, { useState, useEffect } from 'react';
 import MainLayout from './components/Layout/MainLayout';
 import AuthorityMap from './components/Map/AuthorityMap';
 import FloatingToolbar from './components/Tools/FloatingToolbar';
+import LocationSearch from './components/LocationSearch/LocationSearch';
 import IncidentModal from './components/Modals/IncidentModal';
-import { addIncident, subscribeToIncidents, deleteIncident, updateIncident, addBusStop, subscribeToBusStops, deleteBusStop } from './services/firebase';
+import { 
+  addIncident, subscribeToIncidents, deleteIncident, updateIncident, 
+  addBusStop, subscribeToBusStops, deleteBusStop,
+  getAdminLayout, saveAdminLayout, getAdminMapState,
+  subscribeToHelpRequests, cancelHelpRequest
+} from './services/firebase';
 import { message } from 'antd';
 
 function App() {
   const [incidents, setIncidents] = useState([]);
   const [busStops, setBusStops] = useState([]);
+  const [helpRequests, setHelpRequests] = useState([]);
   const [activeTool, setActiveTool] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [focusLocation, setFocusLocation] = useState(null);
   const [editingIncident, setEditingIncident] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [layoutEditMode, setLayoutEditMode] = useState(false);
+
+  // Layout Persistence State
+  const [toolbarLayout, setToolbarLayout] = useState(null);
+  const [searchLayout, setSearchLayout] = useState(null);
+  const [initialMapState, setInitialMapState] = useState(null);
+  const [layoutLoaded, setLayoutLoaded] = useState(false);
+
+  useEffect(() => {
+    // Load admin layout and map state on mount
+    Promise.all([getAdminLayout(), getAdminMapState()]).then(([layoutData, mapData]) => {
+      if (layoutData) {
+        if (layoutData.toolbar) setToolbarLayout(layoutData.toolbar);
+        if (layoutData.search) setSearchLayout(layoutData.search);
+      }
+      if (mapData) {
+        setInitialMapState(mapData);
+      }
+      setLayoutLoaded(true);
+    }).catch(err => {
+      console.error("Failed to load layout/map state", err);
+      setLayoutLoaded(true); // proceed anyway
+    });
+  }, []);
 
   // Subscribe to Firebase data
   useEffect(() => {
@@ -23,11 +55,42 @@ function App() {
     const unsubscribeBusStops = subscribeToBusStops((data) => {
       setBusStops(data);
     });
+    const unsubscribeHelpRequests = subscribeToHelpRequests((data) => {
+      setHelpRequests(data);
+    });
     return () => {
       unsubscribeIncidents();
       unsubscribeBusStops();
+      unsubscribeHelpRequests();
     };
   }, []);
+
+  // Handle ESC key to cancel tool
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === '`') {
+        setActiveTool(null);
+        message.info('Selection Cleared');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleToggleEditMode = (newMode) => {
+    setLayoutEditMode(newMode);
+    if (!newMode) {
+      // Save layout when turning edit mode off
+      saveAdminLayout({
+        toolbar: toolbarLayout,
+        search: searchLayout
+      }).then(() => {
+        message.success("Layout saved!");
+      }).catch((err) => {
+        message.error("Failed to save layout.");
+      });
+    }
+  };
 
   const handleToolSelect = (tool) => {
     setActiveTool(tool);
@@ -155,6 +218,8 @@ function App() {
     setFocusLocation({ lat: incident.lat, lng: incident.lng });
   };
 
+  if (!layoutLoaded) return null; // Wait for layout to load to prevent UI jumping
+
   return (
     <>
       <MainLayout
@@ -162,16 +227,35 @@ function App() {
         onDeleteIncident={handleDeleteIncident}
         onZoomToIncident={handleZoomToIncident}
         onEditIncident={handleEditIncident}
+        drawerOpen={drawerOpen}
+        setDrawerOpen={setDrawerOpen}
+        layoutEditMode={layoutEditMode}
+        setLayoutEditMode={handleToggleEditMode}
       >
-        <FloatingToolbar activeTool={activeTool} onToolSelect={handleToolSelect} />
-        <AuthorityMap
-          activeTool={activeTool}
-          incidents={incidents}
+        <FloatingToolbar 
+          activeTool={activeTool} 
+          onToolSelect={handleToolSelect} 
+          layoutEditMode={layoutEditMode} 
+          layoutState={toolbarLayout}
+          onLayoutUpdate={setToolbarLayout}
+        />
+        <LocationSearch 
+          onSearch={setFocusLocation} 
+          layoutEditMode={layoutEditMode} 
+          layoutState={searchLayout}
+          onLayoutUpdate={setSearchLayout}
+        />
+        <AuthorityMap 
+          activeTool={activeTool} 
+          incidents={incidents} 
           busStops={busStops}
-          onMapClick={handleMapClick}
+          helpRequests={helpRequests}
+          onMapClick={handleMapClick} 
           focusLocation={focusLocation}
-          onIncidentUpdate={handleIncidentUpdate}
-          onBusStopDelete={handleDeleteBusStop}
+          onIncidentUpdate={(id, newData) => updateIncident(id, newData)}
+          onBusStopDelete={deleteBusStop}
+          onHelpRequestCancel={cancelHelpRequest}
+          initialMapState={initialMapState}
         />
         <IncidentModal
           visible={modalVisible}

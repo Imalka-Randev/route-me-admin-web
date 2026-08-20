@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Rectangle, Polygon, Circle } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { saveAdminMapState } from '../../services/firebase';
 
 // Fix for default Leaflet icon issues in React
 import icon from 'leaflet/dist/images/marker-icon.png';
@@ -36,6 +37,10 @@ const getIncidentColor = (type) => {
             return '#f1c40f';
         case 'danger_area':
             return '#e74c3c';
+        case 'railway_gate':
+            return '#c0392b'; // Dark Red
+        case 'help':
+            return '#e74c3c'; // Red
 
         default:
             return '#3498db'; // Blue
@@ -54,6 +59,7 @@ const getIcon = (type, animalType = null) => {
     else if (type === 'busstop') emoji = '🚏';
     else if (type === 'danger_road') emoji = '🛣️';
     else if (type === 'danger_area') emoji = '⛔';
+    else if (type === 'help') emoji = '🆘';
     else if (type === 'animal') {
         switch (animalType) {
             case 'elephant': emoji = '🐘'; break;
@@ -65,6 +71,7 @@ const getIcon = (type, animalType = null) => {
         }
     }
     else if (type === 'busstop') emoji = '🚏';
+    else if (type === 'railway_gate') emoji = '🚧';
 
     return L.divIcon({
         className: 'custom-icon',
@@ -72,6 +79,25 @@ const getIcon = (type, animalType = null) => {
         iconSize: [30, 30],
         iconAnchor: [15, 15]
     });
+};
+
+const getCursorStyle = (type) => {
+    if (!type) return '';
+    
+    let emoji = '⚠️';
+    if (type === 'block' || type === 'road_closed') emoji = '⛔';
+    else if (type === 'accident') emoji = '💥';
+    else if (type === 'traffic') emoji = '🚗';
+    else if (type === 'construction') emoji = '🚧';
+    else if (type === 'crossing') emoji = '🚸';
+    else if (type === 'busstop') emoji = '🚏';
+    else if (type === 'danger_road') emoji = '🛣️';
+    else if (type === 'danger_area') emoji = '⛔';
+    else if (type === 'animal') emoji = '🐾';
+    else if (type === 'railway_gate') emoji = '🚧';
+    
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">${emoji}</text></svg>`;
+    return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") 16 16, crosshair`;
 };
 
 const MapEvents = ({ activeTool, onMapClick }) => {
@@ -101,16 +127,56 @@ const MapEffect = ({ focusLocation }) => {
     return null;
 };
 
-const AuthorityMap = ({ activeTool, incidents, busStops, onMapClick, focusLocation, onIncidentUpdate, onBusStopDelete }) => {
-    const center = [6.9271, 79.8612]; // Default center (Colombo, Sri Lanka - example)
+const MapStateTracker = () => {
+    const map = useMapEvents({});
+    const lastSavedState = React.useRef(null);
+
+    React.useEffect(() => {
+        const interval = setInterval(() => {
+            const center = map.getCenter();
+            const zoom = map.getZoom();
+            const currentState = { lat: center.lat, lng: center.lng, zoom };
+            
+            // Check if changed
+            if (!lastSavedState.current || 
+                lastSavedState.current.lat !== currentState.lat || 
+                lastSavedState.current.lng !== currentState.lng || 
+                lastSavedState.current.zoom !== currentState.zoom) {
+                
+                saveAdminMapState(currentState).catch(console.error);
+                lastSavedState.current = currentState;
+            }
+        }, 10000); // Save every 10 seconds
+
+        return () => clearInterval(interval);
+    }, [map]);
+
+    return null;
+};
+
+const AuthorityMap = ({ activeTool, incidents, busStops, helpRequests = [], onMapClick, focusLocation, onIncidentUpdate, onBusStopDelete, onHelpRequestCancel, initialMapState }) => {
+    const center = initialMapState ? [initialMapState.lat, initialMapState.lng] : [6.9271, 79.8612]; // Default center (Colombo, Sri Lanka - example)
+    const zoom = initialMapState ? initialMapState.zoom : 13;
 
     return (
         <MapContainer
             center={center}
-            zoom={13}
+            zoom={zoom}
             style={{ height: '100%', width: '100%' }}
             zoomControl={false}
         >
+            {activeTool && (
+                <style>
+                    {`
+                        .leaflet-container {
+                            cursor: ${getCursorStyle(activeTool)} !important;
+                        }
+                        .leaflet-interactive {
+                            cursor: ${getCursorStyle(activeTool)} !important;
+                        }
+                    `}
+                </style>
+            )}
             <TileLayer
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -118,6 +184,7 @@ const AuthorityMap = ({ activeTool, incidents, busStops, onMapClick, focusLocati
 
             <MapEvents activeTool={activeTool} onMapClick={onMapClick} />
             <MapEffect focusLocation={focusLocation} />
+            <MapStateTracker />
 
             {incidents.map((incident) => (
                 <ResizableIncident
@@ -126,6 +193,35 @@ const AuthorityMap = ({ activeTool, incidents, busStops, onMapClick, focusLocati
                     icon={getIcon(incident.type, incident.animalType)}
                     onUpdate={onIncidentUpdate}
                 />
+            ))}
+
+            {helpRequests && helpRequests.map((req) => (
+                <Marker
+                    key={req.id}
+                    position={[req.latitude, req.longitude]}
+                    icon={getIcon('help')}
+                >
+                    <Popup>
+                        <div style={{ textAlign: 'center' }}>
+                            <h3 style={{ margin: '0 0 5px 0' }}>🆘 Help Request</h3>
+                            <p style={{ margin: '0 0 5px 0' }}>User: {req.userId}</p>
+                            <p style={{ margin: '0 0 10px 0' }}>{req.message}</p>
+                            <button
+                                style={{
+                                    backgroundColor: '#2ecc71',
+                                    color: 'white',
+                                    border: 'none',
+                                    padding: '5px 10px',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer'
+                                }}
+                                onClick={() => onHelpRequestCancel(req.id)}
+                            >
+                                Resolve
+                            </button>
+                        </div>
+                    </Popup>
+                </Marker>
             ))}
 
             {busStops && busStops.map((stop) => (
@@ -302,6 +398,15 @@ const ResizableIncident = ({ incident, icon, onUpdate }) => {
                     pathOptions={{ color: '#2ecc71', fillColor: '#2ecc71', fillOpacity: 0.5, weight: 1 }}
                 />
             )}
+
+            {/* RAILWAY GATE SPECIFIC: Inner Train Zone */}
+            {incident.type === 'railway_gate' && (
+                <Circle
+                    center={[center.lat, center.lng]}
+                    radius={50} // 50m radius
+                    pathOptions={{ color: '#c0392b', fillColor: '#c0392b', fillOpacity: 0.3, weight: 1, dashArray: '4, 4' }}
+                />
+            )}
             {/* Note: React-Leaflet uses <Circle /> component, but I need to check imports. */}
             {/* Let's use standard Polygon first to be safe, or import Circle. */}
 
@@ -344,6 +449,33 @@ const ResizableIncident = ({ incident, icon, onUpdate }) => {
                 <Popup>
                     <div style={{ minWidth: '150px' }}>
                         <h4 style={{ margin: '0 0 5px 0', color: '#e74c3c' }}>{incident.type?.toUpperCase()}</h4>
+                        {incident.type === 'crossing' && incident.isRequesting && (
+                             <div style={{ marginBottom: '10px' }}>
+                                 <div style={{ color: 'red', fontWeight: 'bold' }}>Active Request!</div>
+                                 <button
+                                     style={{ backgroundColor: '#e74c3c', color: 'white', border: 'none', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', marginTop: '5px' }}
+                                     onClick={(e) => {
+                                         e.stopPropagation();
+                                         onUpdate(incident.id, { ...incident, isRequesting: false, requestingUserId: null });
+                                     }}
+                                 >
+                                     Cancel Request
+                                 </button>
+                             </div>
+                        )}
+                        {incident.type === 'railway_gate' && (
+                             <div style={{ marginBottom: '10px', fontSize: '14px' }}>
+                                 <p style={{ margin: '0 0 5px 0' }}>
+                                     <strong>Gate Status:</strong> 
+                                     <span style={{ color: incident.gateStatus === 'closed' ? '#e74c3c' : '#2ecc71', marginLeft: '5px' }}>
+                                         {incident.gateStatus ? incident.gateStatus.toUpperCase() : 'UNKNOWN'}
+                                     </span>
+                                 </p>
+                                 {incident.arrivalTime && (
+                                     <p style={{ margin: '0' }}><strong>Train Expected:</strong> {incident.arrivalTime}</p>
+                                 )}
+                             </div>
+                        )}
                         <p style={{ margin: '0 0 5px 0', fontSize: '12px', color: '#666' }}>Green Handle: Rotate<br />White Corners: Resize</p>
                         <p style={{ margin: '0 0 5px 0' }}><strong>Rotation:</strong> {Math.round(rotation)}°</p>
                     </div>
