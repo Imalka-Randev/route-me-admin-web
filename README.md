@@ -8,6 +8,12 @@ RouteAdmin serves as the central control unit for the RouteMe platform.
 *   **Web Dashboard (This Repo):** Used by authorities to monitor and update road conditions.
 *   **Mobile App (`routeMe`):** The end-user application for drivers and pedestrians. Modifications made here (e.g., closing a road, updating a railway gate) are immediately pushed to all mobile app users to update their routes and alerts.
 
+## 🔐 Demo Credentials (For Recruiters)
+
+To test the Admin Portal, please log in with the following test account:
+*   **Email:** `routetestadmin@gmail.com`
+*   **Password:** `2026authadmin1`
+
 ## 🖥️ Key Features
 
 ### 🚦 Incident Management
@@ -35,3 +41,12 @@ RouteAdmin serves as the central control unit for the RouteMe platform.
 *   **UI Library:** Ant Design (AntD)
 *   **Maps:** Leaflet / React-Leaflet
 *   **Backend:** Firebase Realtime Database
+
+## 🏗 Map Architecture
+The interactive map is built with modularity and performance in mind. The main map logic is split into focused components under `src/components/Map/`:
+*   **`AuthorityMap.jsx`**: The core map container that orchestrates the layers and markers.
+*   **`MapBehaviors.jsx`**: Custom React-Leaflet hooks (`MapEvents`, `MapEffect`, `MapStateTracker`) extracted to manage click handling, auto-focusing, and saving map bounds to Firebase without re-rendering the entire map.
+*   **`ResizableIncident.jsx`**: Encapsulates the complex logic for draggable markers, resizable polygonal zones, and rotational handles for incidents like animal zones or blockades.
+*   **`utils/iconUtils.js` & `utils/cursorUtils.js`**: Pure JavaScript helpers to manage dynamic Leaflet icons, custom SVG cursors, and incident color themes without cluttering the React component tree.
+
+

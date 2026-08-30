@@ -8,8 +8,10 @@ import {
   addIncident, subscribeToIncidents, deleteIncident, updateIncident, 
   addBusStop, subscribeToBusStops, deleteBusStop,
   getAdminLayout, saveAdminLayout, getAdminMapState,
-  subscribeToHelpRequests, cancelHelpRequest
+  subscribeToHelpRequests, cancelHelpRequest,
+  subscribeToAuthChanges
 } from './services/firebase';
+import Login from './components/Auth/Login';
 import { message } from 'antd';
 
 function App() {
@@ -29,6 +31,18 @@ function App() {
   const [searchLayout, setSearchLayout] = useState(null);
   const [initialMapState, setInitialMapState] = useState(null);
   const [layoutLoaded, setLayoutLoaded] = useState(false);
+
+  // Auth State
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribeAuth = subscribeToAuthChanges((user) => {
+      setUser(user);
+      setAuthLoading(false);
+    });
+    return () => unsubscribeAuth();
+  }, []);
 
   useEffect(() => {
     // Load admin layout and map state on mount
@@ -218,7 +232,11 @@ function App() {
     setFocusLocation({ lat: incident.lat, lng: incident.lng });
   };
 
-  if (!layoutLoaded) return null; // Wait for layout to load to prevent UI jumping
+  if (!layoutLoaded || authLoading) return null; // Wait for layout/auth to load to prevent UI jumping
+
+  if (!user) {
+    return <Login />;
+  }
 
   return (
     <>

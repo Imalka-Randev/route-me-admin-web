@@ -4,6 +4,7 @@
 
 import { initializeApp } from "firebase/app";
 import { getDatabase, ref, set, push, onValue, remove, update, get } from "firebase/database";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
 
 // TODO: Replace with your specific Firebase configuration
 const firebaseConfig = {
@@ -19,16 +20,31 @@ const firebaseConfig = {
 // Initialize Firebase
 let app;
 let db;
+let auth;
 
 try {
     app = initializeApp(firebaseConfig);
     db = getDatabase(app);
+    auth = getAuth(app);
     console.log("✅ Firebase initialized successfully");
 } catch (error) {
     console.error("❌ Firebase initialization failed:", error.message);
 }
 
-export { db };
+export { db, auth };
+
+// Auth Functions
+export const loginUser = (email, password) => {
+    return signInWithEmailAndPassword(auth, email, password);
+};
+
+export const logoutUser = () => {
+    return signOut(auth);
+};
+
+export const subscribeToAuthChanges = (callback) => {
+    return onAuthStateChanged(auth, callback);
+};
 
 // Helper functions
 export const addIncident = (incidentData) => {
